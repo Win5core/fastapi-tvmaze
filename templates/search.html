@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TVMaze Search</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #000000 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 40px;
+            font-size: 3em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .search-box {
+            background: white;
+            border-radius: 50px;
+            padding: 10px 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            margin-bottom: 40px;
+            display: flex;
+            align-items: center;
+        }
+
+        #searchInput {
+            border: none;
+            outline: none;
+            font-size: 18px;
+            flex: 1;
+            padding: 10px;
+        }
+
+        #searchBtn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: transform 0.2s;
+        }
+
+        #searchBtn:hover {
+            transform: scale(1.05);
+        }
+
+        #searchBtn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            text-align: center;
+            color: white;
+            font-size: 20px;
+            display: none;
+        }
+
+        .results {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 30px;
+            margin-top: 40px;
+        }
+
+        .show-card {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s, box-shadow 0.3s;
+            cursor: pointer;
+        }
+
+        .show-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+
+        .show-image {
+            width: 100%;
+            height: 400px;
+            object-fit: cover;
+            background: linear-gradient(135deg, #000000 0%, #764ba2 100%);
+        }
+
+        .show-content {
+            padding: 20px;
+        }
+
+        .show-title {
+            font-size: 1.5em;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .show-meta {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            background: #667eea;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .rating {
+            background: #f59e0b;
+        }
+
+        .show-summary {
+            color: #666;
+            line-height: 1.6;
+            font-size: 0.95em;
+            display: -webkit-box;
+            -webkit-line-clamp: 4;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .show-genres {
+            margin-top: 15px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .genre {
+            background: #e5e7eb;
+            color: #4b5563;
+            padding: 4px 10px;
+            border-radius: 10px;
+            font-size: 0.8em;
+        }
+
+        .no-results {
+            text-align: center;
+            color: white;
+            font-size: 20px;
+            margin-top: 40px;
+            display: none;
+        }
+
+        .no-image {
+            width: 100%;
+            height: 400px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 48px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎬 TVMaze Search</h1>
+        
+        <div class="search-box">
+            <input 
+                type="text" 
+                id="searchInput" 
+                placeholder="Search for TV shows..."
+                autocomplete="off"
+            >
+            <button id="searchBtn">Search</button>
+        </div>
+
+        <div class="loading" id="loading">
+            <p>Searching...</p>
+        </div>
+
+        <div class="no-results" id="noResults">
+            <p>No results found. Try another search!</p>
+        </div>
+
+        <div class="results" id="results"></div>
+    </div>
+
+    <script>
+        const searchInput = document.getElementById('searchInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const loading = document.getElementById('loading');
+        const noResults = document.getElementById('noResults');
+        const resultsDiv = document.getElementById('results');
+
+        async function searchShows() {
+            const query = searchInput.value.trim();
+            if (!query) return;
+
+            // Show loading
+            loading.style.display = 'block';
+            noResults.style.display = 'none';
+            resultsDiv.innerHTML = '';
+            searchBtn.disabled = true;
+
+            try {
+                const response = await fetch(`/api/search?query=${encodeURIComponent(query)}`);
+                const data = await response.json();
+
+                loading.style.display = 'none';
+                searchBtn.disabled = false;
+
+                if (data.results.length === 0) {
+                    noResults.style.display = 'block';
+                    return;
+                }
+
+                displayResults(data.results);
+            } catch (error) {
+                console.error('Error:', error);
+                loading.style.display = 'none';
+                searchBtn.disabled = false;
+                alert('An error occurred while searching. Please try again.');
+            }
+        }
+
+        function stripHtml(html) {
+            const tmp = document.createElement('div');
+            tmp.innerHTML = html;
+            return tmp.textContent || tmp.innerText || '';
+        }
+
+        function displayResults(shows) {
+            resultsDiv.innerHTML = shows.map(show => `
+                <div class="show-card" onclick="window.open('${show.url}', '_blank')">
+                    ${show.image 
+                        ? `<img src="${show.image}" alt="${show.name}" class="show-image">` 
+                        : `<div class="no-image">📺</div>`
+                    }
+                    <div class="show-content">
+                        <h2 class="show-title">${show.name}</h2>
+                        <div class="show-meta">
+                            ${show.premiered ? `<span class="badge">${show.premiered}</span>` : ''}
+                            ${show.rating ? `<span class="badge rating">⭐ ${show.rating}</span>` : ''}
+                        </div>
+                        <p class="show-summary">${stripHtml(show.summary)}</p>
+                        ${show.genres.length > 0 ? `
+                            <div class="show-genres">
+                                ${show.genres.map(genre => `<span class="genre">${genre}</span>`).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        searchBtn.addEventListener('click', searchShows);
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                searchShows();
+            }
+        });
+    </script>
+</body>
+</html>
